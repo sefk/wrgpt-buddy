@@ -496,6 +496,13 @@ def test_remote_model_uses_openrouter_and_reports_cost(monkeypatch, settings):
     assert seen["url"] == "https://openrouter.ai/api/v1/chat/completions"
     assert seen["headers"] == {"Authorization": "Bearer sk-or-test"}
     assert seen["payload"]["usage"] == {"include": True}
+    assert seen["payload"]["reasoning"]["max_tokens"] < seen["payload"]["max_tokens"]
+
+
+def test_running_out_of_tokens_is_named(monkeypatch):
+    monkeypatch.setattr(local, "_post", lambda *a, **k: {"choices": [{
+        "finish_reason": "length", "message": {"content": "", "reasoning": "hmm " * 9999}}]})
+    assert "max_tokens before answering" in local.ask("m", "M", "p")["error"]
 
 
 def test_remote_model_without_key_is_an_error(monkeypatch):

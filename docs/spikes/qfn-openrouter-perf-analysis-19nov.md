@@ -88,3 +88,17 @@ to a QFN-class model running locally and tune thinking levels then.
 - The probe script that produced the table replays a stored prompt with
   `usage: {include: true}`. It was a scratch file (`.tmp/probe_flash.py`) and is
   not committed.
+
+## Update 2026-12-02: the `JSONDecodeError`s were token exhaustion
+
+Five Flash calls (11-16 hand 45, 11-19 hand 49, 11-30 hand 123 twice, 12-02
+hand 127) failed with `JSONDecodeError: Expecting value: line 1 column 1`. Each
+cost $0.00766, which is the prompt plus exactly 16,000 completion tokens at
+$0.47/M: the model thought until `max_tokens` and returned empty `content`.
+
+Fix in `ask()`: remote calls now send `"reasoning": {"max_tokens": 15000}`,
+which Alibaba honours (a 1,000 cap gave 878 reasoning tokens and a valid
+answer). Successful calls peaked near 15.5k tokens ($0.0074), so the cap only
+touches the runs that used to fail. A `finish_reason: length` with no content
+now reports "used all 16000 max_tokens before answering" instead of the
+`JSONDecodeError`.

@@ -168,6 +168,9 @@ def ask(model: str, label: str, prompt: str, remote: bool = False) -> dict:
     try:
         if remote:
             payload["usage"] = {"include": True}  # OpenRouter reports the cost of the call
+            # A think that runs to max_tokens leaves no room for the answer (empty content); stop
+            # it just short. Successful calls peak near 15.5k tokens, so this cuts only the tail.
+            payload["reasoning"] = {"max_tokens": payload["max_tokens"] - 1000}
             resp = _post(settings.OPENROUTER_URL.rstrip("/") + "/chat/completions", payload,
                          settings.ADVICE_REMOTE_TIMEOUT_S,
                          {"Authorization": f"Bearer {settings.OPENROUTER_API_KEY}"})
@@ -175,7 +178,10 @@ def ask(model: str, label: str, prompt: str, remote: bool = False) -> dict:
         else:
             resp = _post(settings.ADVICE_LMSTUDIO_URL.rstrip("/") + "/chat/completions",
                          payload, settings.ADVICE_LOCAL_TIMEOUT_S)
-        msg = resp["choices"][0]["message"]
+        choice = resp["choices"][0]
+        msg = choice["message"]
+        if choice.get("finish_reason") == "length" and not msg.get("content"):
+            raise ValueError(f"used all {payload['max_tokens']} max_tokens before answering")
         # Reasoning models served by LM Studio sometimes put the answer in reasoning_content.
         out.update(_normalize(_parse(msg.get("content") or msg.get("reasoning_content"))))
     except Exception as e:  # noqa: BLE001 - recorded, never raised
