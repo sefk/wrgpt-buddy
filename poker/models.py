@@ -225,7 +225,6 @@ class Recommendation(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
-    revealed_at = models.DateTimeField(null=True, blank=True, help_text="when I first looked")
 
     class Meta:
         unique_together = [("table_name", "hand_number", "decision_key")]

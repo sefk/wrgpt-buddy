@@ -12,7 +12,7 @@ from django.views.decorators.http import require_POST
 
 from .advice import engine, grading
 from .bankroll import ROLLING_HANDS, bankroll_series
-from .advice.points import LOOKAHEAD, live_point, my_decisions
+from .advice.points import live_point, my_decisions
 from .models import Action, Hand, MyHand, Recommendation
 
 ROUND_NAMES = {1: "Preflop", 2: "Flop", 3: "Turn", 4: "River"}
@@ -141,14 +141,14 @@ def _detail_context(hand, open_point=""):
         "next_to_act_name": nta,
         "any_shown": bool(shows),
     }
-    by_action, live_entry, other, analyzing, ahead = _point_entries(hand, mine, open_point)
+    by_action, live_entry, other, analyzing = _point_entries(hand, mine, open_point)
     shown = [a for st in street_list for a in st["actions"]]
     at_action, unknown = _place_by_time(other, shown)
     for st in street_list:
         st["actions"] = [
             {"a": a, "pt": by_action.get(a.pk), "notes": at_action.get(a.pk, [])} for a in st["actions"]
         ]
-    ctx.update(live=live_entry, lookahead=ahead, unknown=unknown, analyzing=analyzing)
+    ctx.update(live=live_entry, unknown=unknown, analyzing=analyzing)
     return ctx
 
 
@@ -160,26 +160,10 @@ GRADE_LABELS = {
 }
 
 
-def _norm(v):
-    return " ".join(str(v).split()) if v not in (None, "") else ""
-
-
 def _whole(v):
     if isinstance(v, float) and v.is_integer():
         return int(v)
     return v
-
-
-def _is_stale(rec, hand, mine):
-    m = KEY_SEQ_RE.match(rec.decision_key)
-    if m and int(m.group(1)) != hand.last_sequence:
-        return True
-    snap = rec.snapshot or {}
-    current = {"board": hand.board, "pot": hand.pot, "cards": mine.hole_cards if mine else None}
-    for k, cur in current.items():
-        if k in snap and cur is not None and _norm(snap[k]) != _norm(cur):
-            return True
-    return False
 
 
 def _headline(o):
@@ -191,7 +175,7 @@ def _headline(o):
 def _rec_info(rec, hand, mine, past):
     """Everything the templates need to draw one Recommendation."""
     now = djtz.now()
-    revealed = past or rec.revealed_at is not None
+    revealed = past  # a recommendation shows only once I have acted
     info = {"obj": rec, "status": rec.status, "revealed": revealed}
     if rec.status in (Recommendation.PENDING, Recommendation.RUNNING):
         since = rec.started_at or rec.created_at
@@ -223,7 +207,6 @@ def _rec_info(rec, hand, mine, past):
                 all_answered=bool(opinions) and all(o.get("action") and not o.get("error") for o in opinions),
                 concurrence=rec.concurrence,
                 lead=next((o for o in opinions if o.get("label") == "Sonnet"), opinions[0] if opinions else None),
-                stale=False if past else _is_stale(rec, hand, mine),
                 snapshot=rec.snapshot or {},
                 cache_read=judgement.get("cache_read_tokens"),
                 actual=actual,
@@ -240,7 +223,7 @@ def _seq_of(rec):
 
 
 def _older_entry(r, past):
-    o = {"obj": r, "status": r.status, "revealed": past or r.revealed_at is not None}
+    o = {"obj": r, "status": r.status, "revealed": past}
     if r.status == Recommendation.DONE and r.opinions and o["revealed"]:
         o["headline"] = _headline(r.opinions[0])
     return o
@@ -258,7 +241,7 @@ def _point_entries(hand, mine, open_point=""):
     for r in recs:
         by_point.setdefault(r.point, []).append(r)
     live_name = live.point if live else None
-    claimed = {d.point for d in decisions} | {LOOKAHEAD}
+    claimed = {d.point for d in decisions}
     if live_name:
         claimed.add(live_name)
         # legacy rows (blank point) for this very decision belong to the live row
@@ -298,13 +281,7 @@ def _point_entries(hand, mine, open_point=""):
             other.append(o)
     other.sort(key=lambda o: o["obj"].created_at, reverse=True)
     analyzing = any(r.status in (Recommendation.PENDING, Recommendation.RUNNING) for r in recs)
-    ahead = None
-    if not live and not hand.is_over and hand.betting_round:
-        la = [r for r in by_point.get(LOOKAHEAD, []) if r.decision_key.startswith(f"la-r{hand.betting_round}")]
-        if la:
-            ahead = {"point": LOOKAHEAD, "past": False, "decision": None, "anchor": "pt-lookahead", "open": False,
-                     "rec": _rec_info(la[0], hand, mine, False), "older": []}
-    return by_action, live_entry, other, analyzing, ahead
+    return by_action, live_entry, other, analyzing
 
 
 def _place_by_time(entries, actions):
@@ -338,8 +315,6 @@ def request_analysis(request, table, number):
     if point:
         if live and point == live.point:
             key, anchor = f"req-{hand.last_sequence}-{ts}", "live"
-        elif point == LOOKAHEAD and not live and not hand.is_over:
-            key, anchor = f"la-req-{ts}", ""
         elif point in {d.point for d in my_decisions(hand)}:
             key, anchor = f"pt-{point}-{ts}", point
         else:
@@ -351,15 +326,6 @@ def request_analysis(request, table, number):
         hand=hand, point=point, decision_key=key, requested=True, status=Recommendation.PENDING
     )
     return _redirect_back(table, number, anchor)
-
-
-@require_POST
-def reveal_recommendation(request, table, number, pk):
-    rec = get_object_or_404(Recommendation, pk=pk, hand__table__name=table, hand__number=number)
-    if rec.status == Recommendation.DONE and rec.revealed_at is None:
-        rec.revealed_at = djtz.now()
-        rec.save(update_fields=["revealed_at"])
-    return _redirect_back(table, number, "live" if rec.point else "")
 
 
 def steps_for(rec, show_moves):
@@ -386,7 +352,7 @@ def queue_ahead(rec) -> int:
 
 def recommendation_progress(request, table, number, pk):
     rec = get_object_or_404(Recommendation, pk=pk, hand__table__name=table, hand__number=number)
-    show_moves = bool(rec.actual) or rec.revealed_at is not None
+    show_moves = bool(rec.actual)
     return JsonResponse({
         "status": rec.status,
         "ahead": queue_ahead(rec),

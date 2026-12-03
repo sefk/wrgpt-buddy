@@ -49,8 +49,4 @@
   </div>
   {% endwith %}
   <div>{% if r.obj.cost_usd is not None %}billed ${{ r.obj.billed_usd|floatformat:4 }} &middot; <span title="Sonnet and the judge at API list prices; covered by the Claude subscription">notional ${{ r.obj.notional_usd|floatformat:4 }}</span>{% endif %}{% if r.cache_read %} &middot; {{ r.cache_read }} cache-read tokens{% endif %}</div>
-  {% if r.stale %}
-  <div class="stale"><strong>Stale: computed for an earlier state.</strong>
-    {% include "poker/_ask_form.html" with label="Re-analyze" point=pt.point %}</div>
-  {% endif %}
 </footer>

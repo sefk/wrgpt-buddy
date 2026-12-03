@@ -37,7 +37,7 @@ def make(hand, **kw):
     return Recommendation.objects.create(hand=hand, **kw)
 
 
-def done(hand, agree=True, revealed=True, **kw):
+def done(hand, agree=True, **kw):
     gpt = dict(GPT, grade="agree", action="raise", amount=600, reasoning="GPT-REASON same.") if agree else GPT
     judgement = {"verdicts": [], "preferred": "Sonnet", "summary": "AGREE-SUMMARY"}
     if not agree:
@@ -47,8 +47,7 @@ def done(hand, agree=True, revealed=True, **kw):
     return make(
         hand, opinions=[SONNET, QWEN, gpt], judgement=judgement,
         concurrence="agree" if agree else "different_action",
-        snapshot={"board": hand.board, "pot": hand.pot}, cost_usd="0.0123",
-        revealed_at=timezone.now() if revealed else None, **kw)
+        snapshot={"board": hand.board, "pot": hand.pot}, cost_usd="0.0123", **kw)
 
 
 def go_live(hand):
@@ -172,8 +171,6 @@ def test_bogus_point_400_and_unknown_hand_404(hand, client):
 
 def test_post_required(hand, client):
     assert client.get(reverse("poker:request_analysis", args=["b17", 2])).status_code == 405
-    rec = done(hand, revealed=False)
-    assert client.get(reverse("poker:reveal", args=["b17", 2, rec.pk])).status_code == 405
 
 
 # --- live row -----------------------------------------------------------------------------
@@ -194,50 +191,29 @@ def test_live_row_ask_and_jump_link(hand, client):
     assert 'href="#pt-live">Analysis failed' in body_of(client, hand)
 
 
-def test_live_done_hidden_until_revealed(hand, client):
+def test_live_done_hidden_until_acted(hand, client):
     live = go_live(hand)
-    rec = done(hand, revealed=False, point=live)
+    done(hand, point=live)
     body = body_of(client, hand)
-    assert "Ready" in body and "3 opinions" in body and "Show recommendation" in body
+    assert "Ready" in body and "3 opinions" in body and "Shown once you have acted" in body
     assert 'href="#pt-live">Recommendation ready' in body
     for hidden in ("SONNET-REASON", "QWEN-REASON", "GPT-REASON", "MAKE $600", "AGREE-SUMMARY"):
         assert hidden not in body
-    r = client.post(reverse("poker:reveal", args=["b17", 2, rec.pk]))
-    assert r.status_code == 302 and r["Location"].endswith("#pt-live")
-    rec.refresh_from_db()
-    assert rec.revealed_at is not None
-    body = body_of(client, hand)
-    assert "SONNET-REASON" in body and "MAKE $600" in body and "Show recommendation" not in body
+    assert "/reveal/" not in body
 
 
 def test_legacy_live_row_matched_by_key(hand, client):
     go_live(hand)
-    done(hand, revealed=True, decision_key=f"seq{hand.last_sequence}")
-    done(hand, revealed=True, decision_key=f"req-{hand.last_sequence}-9")
+    done(hand, decision_key=f"seq{hand.last_sequence}")
+    done(hand, decision_key=f"req-{hand.last_sequence}-9")
     body = body_of(client, hand)
     live_seg = body[body.index('id="pt-live"'):]
-    assert "SONNET-REASON" in live_seg and "Earlier analyses (1)" in live_seg
+    assert "Ready" in live_seg and "Earlier analyses (1)" in live_seg and "SONNET-REASON" not in body
     assert "Other analyses" not in body
 
 
-def test_live_stale_detection(hand, client):
-    live = go_live(hand)
-    rec = done(hand, point=live)
-    assert "Stale" not in body_of(client, hand)
-    hand.last_sequence += 1
-    hand.save()
-    body = body_of(client, hand)
-    assert "computed for an earlier state" in body and "Re-analyze" in body
-    hand.last_sequence -= 1
-    hand.save()
-    rec.snapshot = {"board": "2c 3c 4c", "pot": 1}
-    rec.save()
-    assert "computed for an earlier state" in body_of(client, hand)
-
-
-def test_disagreement_callout_in_live_row(hand, client):
-    live = go_live(hand)
-    done(hand, agree=False, point=live)
+def test_disagreement_callout_on_past_decision(hand, client):
+    done(hand, agree=False, point="r1n1")
     body = body_of(client, hand)
     assert "callout differ" in body and "judge prefers Sonnet" in body and "DISAGREE-SUMMARY" in body
     assert body.index("GPT-REASON") < body.index("JUDGE-EVAL-GPT")
@@ -307,7 +283,7 @@ def test_history_grid_shows_worst_of_a_rounds_decisions(hand, client):
 
 
 def test_history_grid_skips_unacted_decisions(hand, client):
-    done(hand, agree=True, revealed=True)  # live-style: no actual move yet
+    done(hand, agree=True)  # live-style: no actual move yet
     assert _grid(client) == ""
 
 
@@ -344,7 +320,7 @@ def test_progress_rendered_inline_for_past_point(hand, client):
     assert "38.6s" in html
 
 
-def test_earlier_live_analyses_stay_hidden_until_revealed(hand, client):
+def test_earlier_live_analyses_stay_hidden(hand, client):
     live = go_live(hand)
     hidden = dict(SONNET, amount=777)
     make(hand, point=live, decision_key="k1", opinions=[hidden, QWEN, GPT], concurrence="agree")
@@ -354,8 +330,7 @@ def test_earlier_live_analyses_stay_hidden_until_revealed(hand, client):
 
 
 def test_no_consensus_claim_when_a_model_failed(hand, client):
-    live = go_live(hand)
     failed = dict(GPT, action=None, amount=None, error="timeout", grade="")
-    make(hand, point=live, opinions=[SONNET, QWEN, failed], concurrence="agree", revealed_at=timezone.now())
+    make(hand, point="r1n1", opinions=[SONNET, QWEN, failed], concurrence="agree")
     body = body_of(client, hand)
     assert "agree:" not in body and "Not every model answered" in body

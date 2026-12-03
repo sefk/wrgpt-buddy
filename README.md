@@ -107,16 +107,11 @@ charged (the local models are free). **Notional** is Sonnet and the judge turn a
 API list prices, as reported by the `claude` CLI; the Claude subscription covers
 those, so it isn't money spent.
 
-The analysis runs automatically but stays hidden. The hand page shows only
-"Ready" until you press Show recommendation. You can also press Request
-analysis (or Retry / Re-analyze when the hand has moved on) to queue one. The
-history page marks revealed results with a dot (all agree) or a diamond
-(disagreement).
-
-While it is someone else's turn, the worker also queues one look-ahead per street
-("If it folds to sefk"): the same analysis assuming everyone ahead of you folds and the
-action reaches you unchanged. It appears on the hand page until it is your turn, when
-the real analysis takes over; if anyone bets or raises in between, ignore it.
+The analysis runs automatically when it is your turn, but the web UI never shows a
+recommendation before you act: the hand page says only "Ready" until your move is
+in the log, then shows the models' advice next to what you did. You can also
+press Ask models (or Retry) to queue one. The history page grades each model
+against your actual move.
 
 ```sh
 uv run manage.py recommend              # analyze once, now
