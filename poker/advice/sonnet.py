@@ -80,10 +80,10 @@ class ClaudeError(Exception):
     pass
 
 
-def _base_cmd(schema: dict | None = None, system: str | None = None):
+def _base_cmd(schema: dict | None = None, system: str | None = None, model: str | None = None):
     s = settings
     return [
-        s.ADVICE_CLAUDE_BIN, "-p", "--model", s.ADVICE_CLAUDE_MODEL,
+        s.ADVICE_CLAUDE_BIN, "-p", "--model", model or s.ADVICE_CLAUDE_MODEL,
         "--output-format", "json",
         "--json-schema", json.dumps(schema or COMBINED_SCHEMA),
         "--tools", "", "--setting-sources", "", "--strict-mcp-config",
@@ -92,10 +92,10 @@ def _base_cmd(schema: dict | None = None, system: str | None = None):
 
 
 def _invoke(prompt: str, resume: str | None = None, schema: dict | None = None,
-            system: str | None = None) -> dict:
-    """One `claude -p` turn. `schema`/`system` default to the advice pair; other callers
-    (e.g. compare_models) pass their own."""
-    cmd = _base_cmd(schema, system)
+            system: str | None = None, model: str | None = None) -> dict:
+    """One `claude -p` turn. `schema`/`system`/`model` default to the advice settings; other
+    callers (e.g. compare_models) pass their own."""
+    cmd = _base_cmd(schema, system, model)
     if resume:
         cmd += ["--resume", resume]
     cmd.append(prompt)
@@ -123,14 +123,15 @@ def _invoke(prompt: str, resume: str | None = None, schema: dict | None = None,
     return data
 
 
-def recommend(prompt: str) -> tuple[dict, str | None, float]:
-    """Turn 1. Returns (opinion, session_id, cost_usd)."""
-    out = {"model": settings.ADVICE_CLAUDE_MODEL, "label": "Sonnet", "action": "", "amount": None,
+def recommend(prompt: str, model: str | None = None, label: str = "Sonnet") -> tuple[dict, str | None, float]:
+    """Turn 1. Returns (opinion, session_id, cost_usd). `model` overrides ADVICE_CLAUDE_MODEL
+    (compare_models asks Haiku this way)."""
+    out = {"model": model or settings.ADVICE_CLAUDE_MODEL, "label": label, "action": "", "amount": None,
            "command": "", "reasoning": "", "error": "", "seconds": 0.0, "grade": ""}
     t0 = time.monotonic()
     session, cost = None, 0.0
     try:
-        data = _invoke(prompt)
+        data = _invoke(prompt, model=model)
         session = data.get("session_id")
         cost = float(data.get("total_cost_usd") or 0)
         rec = data["structured_output"].get("recommendation")
