@@ -8,6 +8,7 @@ difference changes the cached prefix and the second turn misses the cache.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import time
 
@@ -91,6 +92,16 @@ def _base_cmd(schema: dict | None = None, system: str | None = None, model: str 
     ]
 
 
+def _env() -> dict:
+    """The CLI prefers ANTHROPIC_API_KEY over the subscription token, so a key inherited from the
+    calling shell (e.g. a Claude Code session running manage.py) would bill the API. With a
+    subscription token configured, drop the key."""
+    env = dict(os.environ)
+    if env.get("CLAUDE_CODE_OAUTH_TOKEN"):
+        env.pop("ANTHROPIC_API_KEY", None)
+    return env
+
+
 def _invoke(prompt: str, resume: str | None = None, schema: dict | None = None,
             system: str | None = None, model: str | None = None) -> dict:
     """One `claude -p` turn. `schema`/`system`/`model` default to the advice settings; other
@@ -102,7 +113,7 @@ def _invoke(prompt: str, resume: str | None = None, schema: dict | None = None,
     cwd = settings.ADVICE_CLAUDE_CWD
     cwd.mkdir(parents=True, exist_ok=True)
     try:
-        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True,
+        p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, env=_env(),
                            timeout=settings.ADVICE_CLAUDE_TIMEOUT_S)
     except subprocess.TimeoutExpired:
         raise ClaudeError(f"claude timed out after {settings.ADVICE_CLAUDE_TIMEOUT_S}s")

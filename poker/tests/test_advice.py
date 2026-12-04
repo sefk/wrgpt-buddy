@@ -604,3 +604,12 @@ def test_live_prompt_uses_the_dealers_current_bankroll(my_turn):
     my_turn.seats.filter(player__name="sefk").update(bankroll_now=12345)
     text, snap = build_prompt(my_turn)
     assert snap["my_stack"] == 12345 and "Your stack: $12,345" in text
+
+
+def test_claude_uses_the_subscription_token_over_an_inherited_api_key(monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-api-inherited")
+    monkeypatch.setenv("CLAUDE_CODE_OAUTH_TOKEN", "sk-ant-oat-sub")
+    env = sonnet._env()
+    assert "ANTHROPIC_API_KEY" not in env and env["CLAUDE_CODE_OAUTH_TOKEN"] == "sk-ant-oat-sub"
+    monkeypatch.delenv("CLAUDE_CODE_OAUTH_TOKEN")
+    assert sonnet._env()["ANTHROPIC_API_KEY"] == "sk-ant-api-inherited"  # no token: leave the key
