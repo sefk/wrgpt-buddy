@@ -80,19 +80,22 @@ class ClaudeError(Exception):
     pass
 
 
-def _base_cmd():
+def _base_cmd(schema: dict | None = None, system: str | None = None):
     s = settings
     return [
         s.ADVICE_CLAUDE_BIN, "-p", "--model", s.ADVICE_CLAUDE_MODEL,
         "--output-format", "json",
-        "--json-schema", json.dumps(COMBINED_SCHEMA),
+        "--json-schema", json.dumps(schema or COMBINED_SCHEMA),
         "--tools", "", "--setting-sources", "", "--strict-mcp-config",
-        "--system-prompt", SYSTEM_PROMPT,
+        "--system-prompt", system or SYSTEM_PROMPT,
     ]
 
 
-def _invoke(prompt: str, resume: str | None = None) -> dict:
-    cmd = _base_cmd()
+def _invoke(prompt: str, resume: str | None = None, schema: dict | None = None,
+            system: str | None = None) -> dict:
+    """One `claude -p` turn. `schema`/`system` default to the advice pair; other callers
+    (e.g. compare_models) pass their own."""
+    cmd = _base_cmd(schema, system)
     if resume:
         cmd += ["--resume", resume]
     cmd.append(prompt)
