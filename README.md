@@ -40,7 +40,8 @@ DJANGO_DEBUG=1 uv run manage.py runserver
 
 Gunicorn listens on `0.0.0.0:8017` (every interface, so also `http://<lan-or-tailnet-ip>:8017`);
 static files come from whitenoise
-(`staticfiles/`); `tailscale serve` provides tailnet-only HTTPS.
+(`staticfiles/`); [local-redirector][lr] provides tailnet-only HTTPS at
+<https://poker.kloninger.com/> (also `wrgpt.` and `wrgpt-buddy.kloninger.com`).
 
 ```sh
 bin/install-launchd     # renders deploy/launchd/*.plist.in into /Library/LaunchDaemons (sudo), loads all three
@@ -63,19 +64,11 @@ recommendation worker described below. It runs under launchd with `HOME` and a
 `PATH` that includes `~/.local/bin` and `/opt/homebrew/bin`, because it shells
 out to the `claude` CLI.
 
-Expose it publicly with Tailscale Funnel (one-time; ports 443 and 8443 are
-already taken by other Funnel services, so this uses 10000, the third port
-Funnel allows). There is no login: anyone with the URL sees everything,
-including hole cards for a hand in progress, and can press Ask models.
-
-```sh
-tailscale funnel --bg --https=10000 http://127.0.0.1:8017
-# tailnet only instead: tailscale funnel --https=10000 off && tailscale serve --bg --https=10000 http://127.0.0.1:8017
-```
-
-The app is then at <https://studio.tailc33641.ts.net:10000/>. Host and port are
-configurable via `WRGPT_TAILNET_HOST` / `WRGPT_TAILNET_PORT` (used for
-`CSRF_TRUSTED_ORIGINS`; `ALLOWED_HOSTS` defaults to `*`).
+There is no login: anyone who can reach it sees everything, including hole
+cards for a hand in progress, and can press Ask models. The local-redirector
+shares are tailnet-only, which is the access control. `ALLOWED_HOSTS`
+defaults to `*`; `CSRF_TRUSTED_ORIGINS` is empty by default, since the
+proxy's `X-Forwarded-Host`/`-Proto` make POSTs same-origin.
 
 ## Recommendations
 
@@ -152,3 +145,4 @@ first one.
 - Config reference: `.env.example`
 
 [gcp]: https://console.cloud.google.com/apis/credentials
+[lr]: ../local-redirector/README.md

@@ -34,19 +34,14 @@ SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-dev-only')
 # Debug is OFF unless DJANGO_DEBUG=1 (bin/run-dev and local work set it in .env).
 DEBUG = os.environ.get('DJANGO_DEBUG', '0') == '1'
 
-# Tailnet name + public port that `tailscale serve` exposes (see README).
-TAILNET_HOST = os.environ.get('WRGPT_TAILNET_HOST', 'studio.tailc33641.ts.net')
-TAILNET_PORT = os.environ.get('WRGPT_TAILNET_PORT', '10000')
-
 # Gunicorn listens on every interface (LAN, tailnet IP, hostname), so accept any Host.
 ALLOWED_HOSTS = _env_list('DJANGO_ALLOWED_HOSTS', '*')
-CSRF_TRUSTED_ORIGINS = _env_list(
-    'DJANGO_CSRF_TRUSTED_ORIGINS',
-    f'https://{TAILNET_HOST}:{TAILNET_PORT},https://{TAILNET_HOST}',
-)
+# Requests through local-redirector carry X-Forwarded-Host/-Proto, so Django sees
+# the page's own https origin and same-origin POSTs pass without listing it here.
+CSRF_TRUSTED_ORIGINS = _env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
 
 if not DEBUG:
-    # tailscale serve terminates TLS and proxies plain HTTP to gunicorn.
+    # local-redirector terminates TLS and proxies plain HTTP to gunicorn.
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
     USE_X_FORWARDED_HOST = True
     # Off by default: direct http://<host>:8017 access needs the CSRF cookie for POSTs.
