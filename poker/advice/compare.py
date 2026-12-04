@@ -229,9 +229,9 @@ def report(recs, answers: dict, judged: dict, base_prefix: str, base_name: str, 
                 if (d >= 0 if "Biggest " + base_name in title else d <= 0):
                     continue
                 b, c = opinion(r, base_prefix), answers[r.id]
-                lines += [f"- **{r}** ({street(r)}): {base_name} {_act(b)} → {j['baseline']['overall_score']}, "
+                lines += [f"- **{r.hand} {r.point}** ({street(r)}): {base_name} {_act(b)} → {j['baseline']['overall_score']}, "
                           f"{cand_name} {_act(c)} → {j['candidate']['overall_score']}. Sonnet: {j['best_action']}. "
-                          f"{j['summary']}"]
+                          f"{j['summary'].strip().rstrip('\"}').strip()}"]
             lines.append("")
 
     secs_c = [a["seconds"] for i, a in answers.items() if i in by_id and not a.get("error")]
