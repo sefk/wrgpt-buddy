@@ -194,6 +194,8 @@ ADVICE_LMSTUDIO_URL = os.environ.get('ADVICE_LMSTUDIO_URL', 'http://localhost:12
 ADVICE_LOCAL_MODELS = [
     ('qwen/qwen3.6-35b-a3b', 'Qwen'),
     ('openai/gpt-oss-20b', 'gpt-oss'),
+    # ~112 GB MLX 4-bit; the label matches the OpenRouter version it replaced, so history lines up.
+    ('mlx-community/qwen3.8-flash-next', 'Qwen Flash'),
 ]
 if os.environ.get('ADVICE_LOCAL_MODELS'):  # "model_id=Label,model_id=Label"
     ADVICE_LOCAL_MODELS = [
@@ -207,12 +209,15 @@ ADVICE_LOCAL_CONTEXT = int(os.environ.get('ADVICE_LOCAL_CONTEXT', '32768'))
 # Models asked WITHOUT the strict json_schema. A schema makes LM Studio constrain decoding from the
 # first token, so gpt-oss gets no reasoning phase and writes its half-formed thoughts into the
 # `reasoning` field, trailing off in "…" (35% of its answers). Unconstrained it thinks first.
-ADVICE_NO_SCHEMA_MODELS = _env_list('ADVICE_NO_SCHEMA_MODELS', 'openai/gpt-oss-20b')
+# Qwen Flash Next does the same: under the schema it skips thinking (150 tokens, all JSON).
+ADVICE_NO_SCHEMA_MODELS = _env_list('ADVICE_NO_SCHEMA_MODELS',
+                                    'openai/gpt-oss-20b,mlx-community/qwen3.8-flash-next')
 ADVICE_LOCAL_TTL_S = int(os.environ.get('ADVICE_LOCAL_TTL_S', '3600'))
-# Models too big for this machine, served by OpenRouter. Skipped when there is no key.
+# Optional models served by OpenRouter (none by default; Qwen Flash now runs locally).
+# Skipped when there is no key.
 OPENROUTER_API_KEY = os.environ.get('OPENROUTER_API_KEY', '')
 OPENROUTER_URL = os.environ.get('OPENROUTER_URL', 'https://openrouter.ai/api/v1')
-ADVICE_REMOTE_MODELS = [('qwen/qwen3.8-flash', 'Qwen Flash')]
+ADVICE_REMOTE_MODELS = []
 if os.environ.get('ADVICE_REMOTE_MODELS') is not None:  # "model_id=Label,model_id=Label"; empty disables
     ADVICE_REMOTE_MODELS = [
         tuple(p.split('=', 1)) for p in _env_list('ADVICE_REMOTE_MODELS') if '=' in p

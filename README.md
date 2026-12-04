@@ -72,11 +72,11 @@ proxy's `X-Forwarded-Host`/`-Proto` make POSTs same-origin.
 
 ## Recommendations
 
-For each decision point where it is your turn, the app asks three models what to
-do: two local models served by LM Studio (Qwen and gpt-oss) and Sonnet through
-the `claude` CLI, all in parallel. A judge turn then continues the Sonnet
-conversation, reusing its prompt cache, with both local answers added, and
-compares the three. Each local model is graded against Sonnet: agree, same
+For each decision point where it is your turn, the app asks four models what to
+do: three local models served by LM Studio (Qwen, gpt-oss and Qwen Flash), one at
+a time, then Sonnet through the `claude` CLI. A judge turn then continues the
+Sonnet conversation, reusing its prompt cache, with the local answers added, and
+compares them all. Each local model is graded against Sonnet: agree, same
 action with a different size, or different action. Model names and settings are
 in `buddy/settings.py` (`ADVICE_*`). Before each local call the app checks
 `lms ps` and runs `lms load` (32k context, 1h TTL) if the model isn't loaded,
@@ -84,19 +84,21 @@ because JIT loads right after a reboot have stalled. The request timeout then
 covers inference only (`ADVICE_LOCAL_TIMEOUT_S`, 300s).
 
 Local models are asked for a strict JSON schema, except the ones in
-`ADVICE_NO_SCHEMA_MODELS` (default `openai/gpt-oss-20b`, comma-separated). A schema
+`ADVICE_NO_SCHEMA_MODELS` (default gpt-oss and Qwen Flash, comma-separated). A schema
 constrains decoding from the first token, so gpt-oss never gets its reasoning
 phase and wrote half-finished thoughts into the answer ("…", "Wait…"), about
 a third of the time. Without the schema it thinks first, and the reply is parsed
-tolerantly (code fences, a list `reasoning`, a quoted `command`).
+tolerantly (code fences, a list `reasoning`, a quoted `command`). Qwen Flash
+behaves the same way: under the schema it skips thinking entirely.
 
-A fourth model, Qwen Flash (`qwen/qwen3.8-flash`), runs on OpenRouter, about
-$0.003 per decision. Set `OPENROUTER_API_KEY` in `.env` to enable it; without a
-key it is skipped. Change the model with `ADVICE_REMOTE_MODELS` (`model_id=Label`;
-empty disables it).
+Qwen Flash is `mlx-community/qwen3.8-flash-next` (MLX 4-bit, about 112 GB), so it
+needs a big machine: the first load takes about 90s, then each answer about
+35-80s with 1.5k-4k thinking tokens. It used to run on OpenRouter
+(`qwen/qwen3.8-flash`). That path still works: set `OPENROUTER_API_KEY` and
+`ADVICE_REMOTE_MODELS` (`model_id=Label`, comma-separated) to add hosted models.
 
 Each recommendation shows its cost in two parts. **Billed** is what OpenRouter
-charged (the local models are free). **Notional** is Sonnet and the judge turn at
+charged, if any remote model is configured (the local models are free). **Notional** is Sonnet and the judge turn at
 API list prices, as reported by the `claude` CLI; the Claude subscription covers
 those, so it isn't money spent.
 

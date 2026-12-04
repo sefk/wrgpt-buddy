@@ -17,4 +17,6 @@ def imported():
 def _no_real_lm_studio(monkeypatch, settings):
     """Never probe or start the real LM Studio server, or call OpenRouter, from tests."""
     settings.OPENROUTER_API_KEY = ""
+    # Tests are written against two local models, whatever the deployed default is.
+    settings.ADVICE_LOCAL_MODELS = [("qwen/x", "Qwen"), ("openai/gpt-oss-20b", "gpt-oss")]
     monkeypatch.setattr("poker.advice.local.server_up", lambda: True)
