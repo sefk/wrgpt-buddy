@@ -32,6 +32,14 @@ def _board_str(board):
     return " ".join(c for c in (board or ()) if c)
 
 
+def _final_board(b) -> str:
+    """The board from a broadcast's last "current board is" line, or "" if none."""
+    for e in reversed((*b.history, *b.events)):
+        if e.kind == EventKind.SHOWDOWN_BOARD and e.cards:
+            return " ".join(e.cards)
+    return ""
+
+
 def _get_hand(table_name, number, status_url=None):
     table, _ = Table.objects.get_or_create(name=table_name)
     if status_url and table.status_url != status_url:
@@ -117,6 +125,10 @@ def _apply_broadcast(raw: RawEmail, b: Broadcast) -> None:
         _apply_seats(hand, b)
     elif b.hand_over and not hand.is_over:
         hand.is_over = True
+    # The final broadcast has no "Board:" line; when the hand runs out after an all-in,
+    # the turn and river appear only in its "Hand over, current board is: ..." line.
+    if final := _final_board(b):
+        hand.board = final
     if hand.sequences and b.sequence == hand.sequences[0] and b.seats:
         _apply_start_bankrolls(hand, b)
     hand.save()

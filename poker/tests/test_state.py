@@ -230,3 +230,16 @@ def test_bankroll_now_follows_the_latest_broadcast():
     run("b", bcast(11, seats=(seat(1, "Ann", 700), seat(2, "Bob", 1100))), 1)  # older, arrives late
     h = Hand.objects.get()
     assert h.seats.get(player__name="Ann").bankroll_now == 500
+
+
+def test_final_board_from_showdown_line():
+    """All-in on the flop: turn and river appear only in the final 'current board is' line."""
+    flop = ("2d", "7s", "3c", None, None)
+    run("m1", bcast(10, betting_round=2, board=flop), 1)
+    final = bcast(11, [
+        ev(EventKind.BOARD_CARDS, cards=("Js",)),
+        ev(EventKind.BOARD_CARDS, cards=("5h",)),
+        ev(EventKind.SHOWDOWN_BOARD, cards=("2d", "7s", "3c", "Js", "5h")),
+    ], board=None, hand_over=True, final_seats=(seat(1, "Ann", 800), seat(2, "Bob", 1200)))
+    run("m2", final, 2)
+    assert Hand.objects.get().board == "2d 7s 3c Js 5h"
