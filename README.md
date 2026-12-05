@@ -91,7 +91,7 @@ a third of the time. Without the schema it thinks first, and the reply is parsed
 tolerantly (code fences, a list `reasoning`, a quoted `command`). Qwen Flash
 behaves the same way: under the schema it skips thinking entirely.
 
-Qwen Flash is `mlx-community/qwen3.8-flash-next` (MLX 4-bit, about 112 GB), so it
+Qwen Flash is `unsloth/qwen3.8-flash-next` (about 159 GB), so it
 needs a big machine: the first load takes about 90s, then each answer about
 35-80s with 1.5k-4k thinking tokens. It used to run on OpenRouter
 (`qwen/qwen3.8-flash`). That path still works: set `OPENROUTER_API_KEY` and
