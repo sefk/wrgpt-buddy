@@ -192,10 +192,10 @@ GMAIL_QUERY = os.environ.get('GMAIL_QUERY', 'label:wrgpt after:2026/09/01')
 # Advice (poker/advice): local models via LM Studio + Sonnet via the claude CLI.
 ADVICE_LMSTUDIO_URL = os.environ.get('ADVICE_LMSTUDIO_URL', 'http://localhost:1234/v1')
 ADVICE_LOCAL_MODELS = [
-    ('qwen/qwen3.6-35b-a3b', 'Qwen'),
+    ('qwen/qwen4-35b-a3b', 'Qwen'),
     ('openai/gpt-oss-20b', 'gpt-oss'),
-    # ~159 GB (unsloth); the label matches the OpenRouter version it replaced, so history lines up.
-    ('unsloth/qwen3.8-flash-next', 'Qwen Flash'),
+    # ~189 GB Q8; the label matches the OpenRouter version it replaced, so history lines up.
+    ('qwen3.8-flash-next@q8_0', 'Qwen Flash'),
 ]
 if os.environ.get('ADVICE_LOCAL_MODELS'):  # "model_id=Label,model_id=Label"
     ADVICE_LOCAL_MODELS = [
@@ -211,7 +211,7 @@ ADVICE_LOCAL_CONTEXT = int(os.environ.get('ADVICE_LOCAL_CONTEXT', '32768'))
 # `reasoning` field, trailing off in "…" (35% of its answers). Unconstrained it thinks first.
 # Qwen Flash Next does the same: under the schema it skips thinking (150 tokens, all JSON).
 ADVICE_NO_SCHEMA_MODELS = _env_list('ADVICE_NO_SCHEMA_MODELS',
-                                    'openai/gpt-oss-20b,unsloth/qwen3.8-flash-next')
+                                    'openai/gpt-oss-20b,qwen3.8-flash-next@q8_0')
 ADVICE_LOCAL_TTL_S = int(os.environ.get('ADVICE_LOCAL_TTL_S', '3600'))
 # Optional models served by OpenRouter (none by default; Qwen Flash now runs locally).
 # Skipped when there is no key.
