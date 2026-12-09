@@ -195,7 +195,7 @@ ADVICE_LOCAL_MODELS = [
     ('qwen/qwen4-35b-a3b', 'Qwen'),
     ('openai/gpt-oss-20b', 'gpt-oss'),
     # ~189 GB Q8; the label matches the OpenRouter version it replaced, so history lines up.
-    ('qwen3.8-flash-next@q8_0', 'Qwen Flash'),
+    ('qwen3.8-flash-next', 'Qwen Flash'),
 ]
 if os.environ.get('ADVICE_LOCAL_MODELS'):  # "model_id=Label,model_id=Label"
     ADVICE_LOCAL_MODELS = [
@@ -211,7 +211,7 @@ ADVICE_LOCAL_CONTEXT = int(os.environ.get('ADVICE_LOCAL_CONTEXT', '32768'))
 # `reasoning` field, trailing off in "…" (35% of its answers). Unconstrained it thinks first.
 # Qwen Flash Next does the same: under the schema it skips thinking (150 tokens, all JSON).
 ADVICE_NO_SCHEMA_MODELS = _env_list('ADVICE_NO_SCHEMA_MODELS',
-                                    'openai/gpt-oss-20b,qwen3.8-flash-next@q8_0')
+                                    'openai/gpt-oss-20b,qwen3.8-flash-next')
 ADVICE_LOCAL_TTL_S = int(os.environ.get('ADVICE_LOCAL_TTL_S', '3600'))
 # Optional models served by OpenRouter (none by default; Qwen Flash now runs locally).
 # Skipped when there is no key.
